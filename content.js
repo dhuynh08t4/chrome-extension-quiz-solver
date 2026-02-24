@@ -149,6 +149,7 @@ async function solveQuiz(apiKey) {
         };
     } catch (err) {
         console.error("Gemini solving error:", err);
+        alert("AI Error: " + err.message);
         return { error: "AI Error: " + err.message };
     }
 }

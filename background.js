@@ -1,5 +1,12 @@
 // Background service worker for Gemini API calls
 
+const MODELS_PRIORITY = [
+    'gemini-3-flash-preview',
+    'gemini-3-pro-preview',
+    'gemini-flash-lite-latest',
+    'gemini-flash-latest',
+];
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "ask_gemini") {
         handleGeminiRequest(request.payload)
@@ -11,10 +18,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 async function handleGeminiRequest(payload) {
     const { apiKey, question, options } = payload;
-
-    if (!apiKey) throw new Error("API Key is missing. Please set it in the extension popup.");
-
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent`;
+    if (!apiKey) throw new Error("API Key is missing.");
 
     const prompt = `
     You are a quiz solving assistant. 
@@ -27,33 +31,64 @@ async function handleGeminiRequest(payload) {
     Respond in JSON format: {"index": 0, "reason": "brief reason"}
   `;
 
-    const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify({
-            contents: [{
-                parts: [{ text: prompt }]
-            }]
-        })
-    });
+    let lastError = null;
 
-    if (!response.ok) {
-        const errorBody = await response.text();
-        console.error("Gemini API Error Detail:", errorBody); // Log full error to background console
-        throw new Error(`Gemini API error: ${response.status}. Kiểm tra Console của Background Script để xem chi tiết.`);
+    for (const model of MODELS_PRIORITY) {
+        console.log(`Trying model: ${model}...`);
+        try {
+            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [{ text: prompt }]
+                    }]
+                })
+            });
+
+            if (response.status === 429) {
+                console.warn(`Model ${model} hit quota limit (429). Trying next fallback...`);
+                lastError = new Error("Tất cả các model đều hết Quota (429).");
+                continue;
+            }
+
+            if (!response.ok) {
+                const errorBody = await response.text();
+                // If it's another type of error, we might still want to try next model, 
+                // but usually status 404 or 400 means model name error or bad prompt.
+                // We'll fallback for any non-ok response for safety, except maybe 403 (invalid key)?
+                if (response.status === 403 || response.status === 400) {
+                    throw new Error(`Gemini API error: ${response.status} - ${errorBody}`);
+                }
+                console.error(`Error with ${model}:`, errorBody);
+                lastError = new Error(`Lỗi từ ${model}: ${response.status}`);
+                continue;
+            }
+
+            const result = await response.json();
+            if (!result.candidates || !result.candidates[0]) {
+                throw new Error("AI không trả về kết quả.");
+            }
+
+            const content = result.candidates[0].content.parts[0].text;
+            const jsonMatch = content.match(/\{.*\}/s);
+            if (jsonMatch) {
+                return JSON.parse(jsonMatch[0]);
+            }
+            throw new Error("Could not parse AI response as JSON");
+
+        } catch (err) {
+            console.error(`Attempt with ${model} failed:`, err.message);
+            lastError = err;
+            // If it's an abort or network error, let's try next model too
+            continue;
+        }
     }
 
-    const result = await response.json();
-    const content = result.candidates[0].content.parts[0].text;
-
-    // Clean up markdown if AI returns it
-    const jsonMatch = content.match(/\{.*\}/s);
-    if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-    }
-
-    throw new Error("Could not parse AI response as JSON");
+    throw lastError || new Error("Không thể lấy câu trả lời từ bất kỳ model nào.");
 }
