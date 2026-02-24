@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Quiz Solver</title>
+    <link rel="stylesheet" href="popup.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <span class="sparkle">✨</span>
+                <h1>Quiz Solver</h1>
+            </div>
+            <p class="subtitle">Tự động trả lời câu hỏi thông minh</p>
+        </header>
+
+        <main>
+            <div class="status-card" id="statusCard">
+                <label>Trạng thái</label>
+                <div class="status-pill idle" id="statusPill">Sẵn sàng</div>
+            </div>
+
+            <div class="input-group">
+                <div class="label-row">
+                    <label for="apiKey">Gemini API Key</label>
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" class="get-key-link">Lấy Key tại
+                        đây</a>
+                </div>
+                <input type="password" id="apiKey" placeholder="Nhập API Key của bạn...">
+            </div>
+
+            <div class="auto-solve-group">
+                <label class="switch">
+                    <input type="checkbox" id="autoSolve">
+                    <span class="slider round"></span>
+                </label>
+                <span>Chế độ tự động giải (Lặp lại)</span>
+            </div>
+
+            <div class="controls">
+                <button id="solveBtn" class="primary-btn">
+                    <span class="btn-text">Bắt đầu giải</span>
+                    <div class="btn-glow"></div>
+                </button>
+            </div>
+
+            <div id="results" class="results-area hidden">
+                <div class="divider"></div>
+                <div class="result-item">
+                    <label>Câu hỏi đã nhận diện:</label>
+                    <p id="questionDisplay">...</p>
+                </div>
+                <div class="result-item">
+                    <label>Đáp án đã chọn:</label>
+                    <p id="answerDisplay" class="success-text">...</p>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            <p>Thiết kế bởi Antigravity</p>
+        </footer>
+    </div>
+    <script src="popup.js"></script>
+</body>
+
+</html>
