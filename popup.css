@@ -16,7 +16,7 @@
 }
 
 body {
-    width: 320px;
+    width: 450px;
     background-color: var(--bg);
     color: var(--text);
     font-family: 'Outfit', sans-serif;
@@ -91,7 +91,8 @@ header {
     text-decoration: underline;
 }
 
-.input-group input {
+.input-group input,
+.input-group textarea {
     width: 100%;
     padding: 10px 14px;
     border-radius: 8px;
@@ -101,11 +102,18 @@ header {
     font-family: 'Outfit', sans-serif;
     font-size: 13px;
     outline: none;
-    transition: border-color 0.2s;
+    transition: all 0.2s;
+    box-sizing: border-box;
 }
 
-.input-group input:focus {
+.input-group textarea {
+    resize: none;
+}
+
+.input-group input:focus,
+.input-group textarea:focus {
     border-color: var(--primary);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
 }
 
 .status-card {

@@ -27,11 +27,23 @@
 
             <div class="input-group">
                 <div class="label-row">
-                    <label for="apiKey">Gemini API Key</label>
+                    <label for="apiKey">Gemini API Keys (Mỗi dòng một key)</label>
                     <a href="https://aistudio.google.com/app/apikey" target="_blank" class="get-key-link">Lấy Key tại
                         đây</a>
                 </div>
-                <input type="password" id="apiKey" placeholder="Nhập API Key của bạn...">
+                <textarea id="apiKey" placeholder="Nhập các API Keys của bạn, mỗi dòng một key..." rows="5"
+                    style="min-height: 80px;"></textarea>
+            </div>
+
+            <div class="config-row" style="display: flex; gap: 12px; margin-bottom: 20px;">
+                <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                    <label style="font-size: 11px;">Base Wait (ms)</label>
+                    <input type="number" id="baseWait" value="20000" step="1000">
+                </div>
+                <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                    <label style="font-size: 11px;">Delta Wait (ms)</label>
+                    <input type="number" id="deltaWait" value="15000" step="1000">
+                </div>
             </div>
 
             <div class="auto-solve-group">
@@ -63,7 +75,7 @@
         </main>
 
         <footer>
-            <p>Thiết kế bởi Antigravity</p>
+            <p>Copyright &copy; 2026 <a href="https://webviet.dev">WebViet</a></p>
         </footer>
     </div>
     <script src="popup.js"></script>

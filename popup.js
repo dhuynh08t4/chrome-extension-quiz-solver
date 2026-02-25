@@ -6,34 +6,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const answerDisplay = document.getElementById('answerDisplay');
     const apiKeyInput = document.getElementById('apiKey');
     const autoSolveCheck = document.getElementById('autoSolve');
+    const baseWaitInput = document.getElementById('baseWait');
+    const deltaWaitInput = document.getElementById('deltaWait');
 
     // Load saved settings
-    chrome.storage.local.get(['geminiApiKey', 'autoSolve'], (result) => {
+    chrome.storage.local.get(['geminiApiKey', 'autoSolve', 'baseWait', 'deltaWait'], (result) => {
         if (result.geminiApiKey) apiKeyInput.value = result.geminiApiKey;
         if (result.autoSolve !== undefined) autoSolveCheck.checked = result.autoSolve;
+        if (result.baseWait) baseWaitInput.value = result.baseWait;
+        if (result.deltaWait) deltaWaitInput.value = result.deltaWait;
     });
 
     // Save settings when changed
-    apiKeyInput.addEventListener('input', () => {
-        chrome.storage.local.set({ geminiApiKey: apiKeyInput.value });
-    });
+    const saveSettings = () => {
+        chrome.storage.local.set({
+            geminiApiKey: apiKeyInput.value,
+            autoSolve: autoSolveCheck.checked,
+            baseWait: parseInt(baseWaitInput.value),
+            deltaWait: parseInt(deltaWaitInput.value)
+        });
+    };
 
+    apiKeyInput.addEventListener('input', saveSettings);
     autoSolveCheck.addEventListener('change', () => {
-        chrome.storage.local.set({ autoSolve: autoSolveCheck.checked });
-        // If unchecked while processing, stop the content script
+        saveSettings();
         if (!autoSolveCheck.checked) {
             chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
                 if (tab) chrome.tabs.sendMessage(tab.id, { action: "stop" });
             });
         }
     });
+    baseWaitInput.addEventListener('input', saveSettings);
+    deltaWaitInput.addEventListener('input', saveSettings);
 
     solveBtn.addEventListener('click', async () => {
-        const apiKey = apiKeyInput.value.trim();
+        const apiKeyRaw = apiKeyInput.value.trim();
+        const apiKeys = apiKeyRaw.split('\n').map(k => k.trim()).filter(k => k.length > 0);
         const auto = autoSolveCheck.checked;
+        const baseWait = parseInt(baseWaitInput.value) || 20000;
+        const deltaWait = parseInt(deltaWaitInput.value) || 15000;
 
-        if (!apiKey) {
-            alert("Vui lòng nhập Gemini API Key");
+        if (apiKeys.length === 0) {
+            alert("Vui lòng nhập ít nhất một Gemini API Key");
             return;
         }
 
@@ -47,7 +61,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
 
             // Send message to content script
-            chrome.tabs.sendMessage(tab.id, { action: "solve", apiKey, auto }, (response) => {
+            chrome.tabs.sendMessage(tab.id, {
+                action: "solve",
+                apiKeys,
+                auto,
+                baseWait,
+                deltaWait
+            }, (response) => {
                 if (chrome.runtime.lastError) {
                     const errorMsg = chrome.runtime.lastError.message;
                     updateStatus('Lỗi kết nối', 'error');

@@ -17,14 +17,11 @@ const OPTION_SELECTORS = [
 
 const NEXT_BUTTON_SELECTOR = '.ant-btn.btn-primary';
 
-function getWaitTime(base = 20000, delta = 15000) {
-    return base + Math.random() * delta;
-}
-// ----------------------
-
 let isAutoSolving = false;
 let isPaused = false;
-let currentApiKey = "";
+let currentApiKeys = [];
+let baseWait = 1000;
+let deltaWait = 2000;
 let widget = null;
 let countdownInterval = null;
 
@@ -188,8 +185,10 @@ function stopSolving() {
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "solve") {
-        currentApiKey = request.apiKey;
+        currentApiKeys = request.apiKeys;
         isAutoSolving = request.auto || false;
+        baseWait = request.baseWait || 1000;
+        deltaWait = request.deltaWait || 2000;
         isPaused = false;
 
         if (isAutoSolving) createWidget();
@@ -203,29 +202,30 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
 });
 
+function getWaitTime() {
+    return baseWait + Math.random() * deltaWait;
+}
+
 async function runSolver(sendResponse) {
     if (!isAutoSolving) return;
 
-    // If paused, wait and check again
     if (isPaused) {
         setTimeout(() => runSolver(sendResponse), 1000);
         return;
     }
 
     try {
-        const results = await solveQuiz(currentApiKey);
+        const results = await solveQuiz(currentApiKeys);
         if (sendResponse) sendResponse({ status: "success", data: results });
 
         if (results.error) {
             updateWidget({ question: "Lỗi", answer: results.error });
-            // Keep widget visible for error, but stop auto
             return;
         }
 
         updateWidget({ question: results.question, answer: results.answerPicked });
 
         if (isAutoSolving) {
-            // Next step: Waiting to click next button
             const delayClick = getWaitTime();
             startCountdown(delayClick, () => {
                 const nextButton = document.querySelector(NEXT_BUTTON_SELECTOR);
@@ -237,8 +237,7 @@ async function runSolver(sendResponse) {
                     }
                     nextButton.click();
 
-                    // After clicking, wait for page load then run again
-                    startCountdown(2, () => {
+                    startCountdown(2000, () => {
                         if (isAutoSolving) runSolver();
                     });
                 } else {
@@ -252,7 +251,7 @@ async function runSolver(sendResponse) {
     }
 }
 
-async function solveQuiz(apiKey) {
+async function solveQuiz(apiKeys) {
     // 1. Try to find the question
     let questionText = "";
     for (const selector of QUESTION_SELECTORS) {
@@ -290,17 +289,17 @@ async function solveQuiz(apiKey) {
             chrome.runtime.sendMessage({
                 action: "ask_gemini",
                 payload: {
-                    apiKey,
+                    apiKeys,
                     question: questionText,
                     options: optionsTexts
                 }
             }, response => {
                 if (chrome.runtime.lastError) {
                     reject(new Error(chrome.runtime.lastError.message));
-                } else if (response.status === "success") {
+                } else if (response && response.status === "success") {
                     resolve(response.data);
                 } else {
-                    reject(new Error(response.message));
+                    reject(new Error(response ? response.message : "No response from background"));
                 }
             });
         });
@@ -312,7 +311,6 @@ async function solveQuiz(apiKey) {
         console.log("Reason:", aiResult.reason);
 
         // Simulate click
-        // find the input and click, if not found, click the option
         let input = targetOption.querySelector('input');
         if (input) {
             input.click();
@@ -329,7 +327,6 @@ async function solveQuiz(apiKey) {
         };
     } catch (err) {
         console.error("Gemini solving error:", err);
-        alert("AI Error: " + err.message);
-        return { error: "AI Error: " + err.message };
+        return { error: err.message };
     }
 }
