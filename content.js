@@ -92,11 +92,15 @@ const WIDGET_STYLE = `
     .btn-continue:hover { background: rgba(34, 197, 94, 0.3); }
     .btn-stop { background: rgba(239, 68, 68, 0.2); color: #f87171; }
     .btn-stop:hover { background: rgba(239, 68, 68, 0.3); }
+    .btn-next { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+    .btn-next:hover { background: rgba(56, 189, 248, 0.3); }
     .countdown-timer {
         color: #f472b6;
         font-weight: 700;
     }
 `;
+
+let activeCallback = null;
 
 function createWidget() {
     if (widget) return;
@@ -125,14 +129,27 @@ function createWidget() {
             </div>
         </div>
         <div class="widget-controls">
+            <button id="w-next-btn" class="widget-btn btn-next">Next</button>
             <button id="w-pause-btn" class="widget-btn btn-pause">Tạm dừng</button>
             <button id="w-stop-btn" class="widget-btn btn-stop">Dừng hẳn</button>
         </div>
     `;
     document.body.appendChild(widget);
 
+    document.getElementById('w-next-btn').onclick = skipWait;
     document.getElementById('w-pause-btn').onclick = togglePause;
     document.getElementById('w-stop-btn').onclick = stopSolving;
+}
+
+function skipWait() {
+    if (countdownInterval && activeCallback) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        const cb = activeCallback;
+        activeCallback = null;
+        document.getElementById('w-timer-container').style.display = 'none';
+        cb();
+    }
 }
 
 function updateWidget(data) {
@@ -151,6 +168,7 @@ function startCountdown(miliseconds, callback) {
     timerEl.textContent = remaining;
 
     if (countdownInterval) clearInterval(countdownInterval);
+    activeCallback = callback;
 
     countdownInterval = setInterval(() => {
         if (isPaused) return; // Freeze timer when paused
@@ -158,6 +176,8 @@ function startCountdown(miliseconds, callback) {
         timerEl.textContent = Math.max(0, remaining);
         if (remaining <= 0) {
             clearInterval(countdownInterval);
+            countdownInterval = null;
+            activeCallback = null;
             container.style.display = 'none';
             callback();
         }
